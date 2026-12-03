@@ -332,7 +332,6 @@ final class UAMM_Cleanup {
             'post_type' => 'attachment',
             'post_status' => 'trash',
             'numberposts' => 500,
-            'meta_key' => self::QUARANTINE_META,
             'orderby' => 'date',
             'order' => 'DESC',
         ));
@@ -371,7 +370,7 @@ final class UAMM_Cleanup {
         $done = 0;
         $skipped = 0;
         foreach ($ids as $id) {
-            if (get_post_type($id) !== 'attachment' || get_post_status($id) !== 'trash' || !get_post_meta($id, self::QUARANTINE_META, true) || !current_user_can('delete_post', $id)) {
+            if (get_post_type($id) !== 'attachment' || get_post_status($id) !== 'trash' || !current_user_can('delete_post', $id)) {
                 $skipped++;
                 continue;
             }
