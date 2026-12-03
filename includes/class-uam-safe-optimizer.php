@@ -14,6 +14,7 @@ final class UAM_Safe_Optimizer {
 		add_action( 'wp_ajax_uam_optimizer_analyze', array( $this, 'analyze' ) );
 		add_action( 'wp_ajax_uam_optimizer_run', array( $this, 'run' ) );
 		add_action( 'wp_ajax_uam_optimizer_restore', array( $this, 'restore' ) );
+		add_action( 'wp_ajax_uam_optimizer_download', array( $this, 'download_backup' ) );
 	}
 
 	public function menu() {
@@ -27,6 +28,7 @@ final class UAM_Safe_Optimizer {
 
 	public function page() {
 		if ( ! current_user_can( 'manage_options' ) ) return;
+		wp_enqueue_script( 'jquery' );
 		$nonce = wp_create_nonce( self::NONCE );
 		?>
 		<div class="wrap">
@@ -170,7 +172,7 @@ final class UAM_Safe_Optimizer {
 		// Keep the backup outside the public uploads directory and prevent direct indexing.
 		file_put_contents($dir.'.htaccess',"Deny from all\n");
 		file_put_contents($dir.'index.php',"<?php // Silence is golden.\n");
-		return array('path'=>$path,'url'=>content_url('uam-backups/'.$name));
+		return array('path'=>$path,'url'=>add_query_arg(array('action'=>'uam_optimizer_download','nonce'=>wp_create_nonce(self::NONCE),'file'=>$name),admin_url('admin-ajax.php')));
 	}
 
 	private function quarantine_one( $id, $batch ) {
@@ -215,6 +217,22 @@ final class UAM_Safe_Optimizer {
 		foreach($ids as $id) if($this->quarantine_one($id,$batch)) $moved++;
 		list($compressed,$saved)=$this->compress_images();
 		wp_send_json_success(array('moved'=>$moved,'compressed'=>$compressed,'saved_human'=>size_format($saved),'backup_url'=>$backup['url']));
+	}
+
+
+	public function download_backup() {
+		if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Forbidden', 403 );
+		check_ajax_referer( self::NONCE, 'nonce' );
+		$name = isset($_GET['file']) ? sanitize_file_name(wp_unslash($_GET['file'])) : '';
+		if ( ! preg_match('/^uam-backup-[a-zA-Z0-9-]+\\.zip$/', $name) ) wp_die('Некоректне ім’я архіву.', 400);
+		$path = trailingslashit(WP_CONTENT_DIR).'uam-backups/'.$name;
+		if ( ! is_file($path) ) wp_die('Архів не знайдено.', 404);
+		nocache_headers();
+		header('Content-Type: application/zip');
+		header('Content-Disposition: attachment; filename="'.$name.'"');
+		header('Content-Length: '.filesize($path));
+		readfile($path);
+		exit;
 	}
 
 	public function restore() {
