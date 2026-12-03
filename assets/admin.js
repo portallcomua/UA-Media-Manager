@@ -90,7 +90,7 @@ jQuery(function($){
         info.append($('<strong>').text(item.title||item.file));
         info.append($('<small>').text('ID '+item.id+' · '+fmt(item.bytes)));
         if(item.eligible){
-          info.append($('<label>').append($('<input class="uam​​m-cleanup-check">').attr({type:'checkbox',value:item.id}).addClass('uamm-cleanup-check').attr('data-bytes',item.bytes).prop('checked',true)).append(document.createTextNode(' Дублікат — можна в карантин')));
+          info.append($('<label>').append($('<input class="uamm-cleanup-check">').attr({type:'checkbox',value:item.id}).addClass('uamm-cleanup-check').attr('data-bytes',item.bytes).prop('checked',true)).append(document.createTextNode(' Дублікат — можна в карантин')));
         } else {
           info.append($('<small class="uamm-cleanup-protected">').text(item.referenced?'Прив’язаний до запису — захищено':'Основний файл групи — залишити'));
         }
