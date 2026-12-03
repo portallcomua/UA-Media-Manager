@@ -124,7 +124,6 @@ if ( ! class_exists( 'UAM_GitHub_Updater' ) ) {
 					'changelog'   => ! empty( $release->body ) ? wp_kses_post( $release->body ) : 'Оновлення UA MediaManager.',
 				),
 				'last_updated'  => ! empty( $release->published_at ) ? $release->published_at : '',
-				'ಡೆಯ' => '',
 			);
 		}
 	}
