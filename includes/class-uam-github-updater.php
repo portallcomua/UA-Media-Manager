@@ -77,7 +77,7 @@ if ( ! class_exists( 'UAM_GitHub_Updater' ) ) {
 			}
 
 			$release = $this->latest_release();
-			if ( ! $release || ! version_compare( $release->version, '1.2.2', '>' ) ) {
+			if ( ! $release ) {
 				return $transient;
 			}
 
