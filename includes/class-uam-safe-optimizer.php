@@ -37,6 +37,17 @@ final class UAM_Safe_Optimizer {
 			<p><button class="button button-primary button-hero" id="uam-opt-analyze">Аналіз</button> <button class="button button-primary button-hero" id="uam-opt-run" disabled>Оптимізувати</button> <button class="button button-secondary button-hero" id="uam-opt-restore">Відновити з карантину</button></p>
 			<div id="uam-opt-status" style="margin:16px 0;padding:14px;background:#fff;border:1px solid #ccd0d4">Готово до аналізу.</div>
 			<div id="uam-opt-results"></div>
+			<style>
+			#uam-opt-results .uam-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0 26px}
+			#uam-opt-results .uam-item{background:#fff;border:1px solid #ccd0d4;border-radius:6px;padding:10px;min-width:0}
+			#uam-opt-results .uam-item img{display:block;width:100%;height:145px;object-fit:contain;background:#f0f0f1;border-radius:3px}
+			#uam-opt-results .uam-item a{display:block}
+			#uam-opt-results .uam-name{font-weight:600;overflow-wrap:anywhere;margin:8px 0 4px}
+			#uam-opt-results .uam-meta{font-size:12px;color:#646970}
+			#uam-opt-results .uam-select{display:flex;align-items:center;gap:6px;margin-top:9px}
+			#uam-opt-results .uam-duplicate-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+			#uam-opt-results .uam-duplicate-pair img{height:105px}
+			</style>
 			<p id="uam-opt-backup"></p>
 		</div>
 		<script>
@@ -54,8 +65,10 @@ final class UAM_Safe_Optimizer {
 				request('uam_optimizer_analyze').done(function(r){
 					if(!r.success){status(r.data||'Помилка аналізу.');return;}
 					report=r.data;
-					$('#uam-opt-results').html('<h2>Результат аналізу</h2><ul><li>Усього файлів: <b>'+report.total+'</b></li><li>Невикористаних (кандидати): <b>'+report.unused.length+'</b></li><li>Дублікатів за контрольної сумою: <b>'+report.duplicates.length+'</b></li><li>Можна перемістити в карантин: <b>'+report.quarantine_count+'</b></li><li>Потенційно звільниться після карантину: <b>'+report.quarantine_bytes_human+'</b></li></ul><p>Список файлів-кандидатів нижче. Сканування консервативне: якщо є ознаки використання у записах, метаданих або featured image, файл не позначається як невикористаний.</p>'+report.preview+'</p>');
-					$('#uam-opt-run').prop('disabled',report.quarantine_count===0);
+					$('#uam-opt-results').html('<h2>Результат аналізу</h2><ul><li>Усього файлів: <b>'+report.total+'</b></li><li>Невикористаних (кандидати): <b>'+report.unused.length+'</b></li><li>Дублікатів за контрольною сумою: <b>'+report.duplicates.length+'</b></li><li>Можна перемістити в карантин: <b>'+report.quarantine_count+'</b></li><li>Потенційно звільниться після карантину: <b>'+report.quarantine_bytes_human+'</b></li></ul><p>Натисніть на мініатюру, щоб відкрити оригінал у новій вкладці. Зніміть позначку з будь-якого потрібного файла — він залишиться на місці. Дублікати, які використовуються, лише показуються для порівняння і не потрапляють у карантин автоматично.</p>'+report.preview);
+					function updateSelection(){const ids=$('#uam-opt-results .uam-select input:checked').map(function(){return Number(this.value)}).get();report.selected_ids=ids;$('#uam-opt-run').prop('disabled',ids.length===0).text('Оптимізувати ('+ids.length+')');}
+					$('#uam-opt-results').off('change.uamselect').on('change.uamselect','.uam-select input',updateSelection);
+					updateSelection();
 					status('Аналіз завершено. Перевірте звіт і натисніть «Оптимізувати».');
 				}).fail(function(){status('Помилка з’єднання під час аналізу.');}).always(function(){$('#uam-opt-analyze').prop('disabled',false);});
 			});
@@ -63,7 +76,7 @@ final class UAM_Safe_Optimizer {
 				if(!report || !confirm('Створити повну резервну копію, а потім перемістити безпечні для карантину файли?')) return;
 				$(this).prop('disabled',true); $('#uam-opt-analyze').prop('disabled',true);
 				status('Створюю резервну копію файлів і бази даних…');
-				request('uam_optimizer_run',{ids:report.quarantine_ids}).done(function(r){
+				request('uam_optimizer_run',{ids:report.selected_ids||report.quarantine_ids}).done(function(r){
 					if(!r.success){status(r.data||'Оптимізацію не завершено.');return;}
 					status('Готово. Переміщено в карантин: '+r.data.moved+'. Стиснення зображень: '+r.data.compressed+'. Звільнено: '+r.data.saved_human+'.');
 					$('#uam-opt-backup').html('Резервна копія: <a href="'+r.data.backup_url+'" target="_blank" rel="noopener">Завантажити ZIP</a> (файли медіатеки та SQL-база).');
@@ -131,9 +144,26 @@ final class UAM_Safe_Optimizer {
 			$dup_html .= '<li>'.esc_html($d['name']).' — ID '.$d['id'].' (оригінал ID '.$d['keep'].')'.(isset($ids[$d['id']])?' — невикористаний кандидат':' — використовується, пропущено').'</li>';
 			if ( isset($ids[$d['id']]) ) { /* already in unused list */ }
 		}
-		$html = '<h3>Невикористані кандидати</h3><ul>';
-		foreach ( array_slice($unused,0,100) as $u ) $html .= '<li>'.esc_html($u['name']).' — '.size_format($u['size']).' (ID '.$u['id'].')</li>';
-		$html .= '</ul><h3>Дублікати</h3><ul>'.($dup_html ?: '<li>Не знайдено</li>').'</ul>';
+		$html = '<h3>Невикористані файли — '.count($unused).'</h3><div class="uam-gallery">';
+		foreach ( $unused as $u ) {
+			$id = (int) $u['id'];
+			$thumb = wp_get_attachment_image_url( $id, 'medium' );
+			$full = wp_get_attachment_url( $id );
+			$mime = get_post_mime_type( $id );
+			$visual = $thumb ? '<img loading="lazy" src="'.esc_url($thumb).'" alt="'.esc_attr($u['name']).'">' : '<div style="height:145px;display:grid;place-items:center;background:#f0f0f1"> '.esc_html($mime ?: 'Файл').' </div>';
+			$html .= '<div class="uam-item"><a href="'.esc_url($full ?: $thumb).'" target="_blank" rel="noopener">'.$visual.'</a><div class="uam-name">'.esc_html($u['name']).'</div><div class="uam-meta">ID '.$id.' · '.esc_html(size_format($u['size'])).'</div><label class="uam-select"><input type="checkbox" value="'.$id.'" checked> Перемістити в карантин</label></div>';
+		}
+		$html .= '</div><h3>Знайдені дублікати — '.count($duplicates).'</h3>';
+		if ( $duplicates ) {
+			$html .= '<div class="uam-gallery">';
+			foreach ( $duplicates as $d ) {
+				$dup_id = (int) $d['id']; $keep_id = (int) $d['keep'];
+				$dup_thumb = wp_get_attachment_image_url( $dup_id, 'medium' ); $keep_thumb = wp_get_attachment_image_url( $keep_id, 'medium' );
+				$dup_full = wp_get_attachment_url( $dup_id ); $keep_full = wp_get_attachment_url( $keep_id );
+				$html .= '<div class="uam-item"><div class="uam-duplicate-pair"><div><a href="'.esc_url($dup_full).'" target="_blank" rel="noopener">'.( $dup_thumb ? '<img loading="lazy" src="'.esc_url($dup_thumb).'" alt="Дублікат">' : '<div>Файл</div>' ).'</a><div class="uam-meta">Дублікат · ID '.$dup_id.'</div></div><div><a href="'.esc_url($keep_full).'" target="_blank" rel="noopener">'.( $keep_thumb ? '<img loading="lazy" src="'.esc_url($keep_thumb).'" alt="Оригінал">' : '<div>Файл</div>' ).'</a><div class="uam-meta">Збіг · ID '.$keep_id.'</div></div></div><div class="uam-name">'.esc_html($d['name']).'</div><div class="uam-meta">'.esc_html(size_format($d['size'])).' · SHA-256 збігається</div>'.( isset($ids[$dup_id]) ? '<div class="uam-meta">Також є в списку невикористаних — керуйте позначкою вище.</div>' : '<div class="uam-meta">Використовується або не визначений як безпечний для карантину.</div>' ).'</div>';
+			}
+			$html .= '</div>';
+		} else { $html .= '<p>Дублікатів не знайдено.</p>'; }
 		return array( 'total'=>count($posts), 'unused'=>$unused, 'duplicates'=>$duplicates, 'quarantine_ids'=>array_values(array_map('intval',array_column($quarantine,'id'))), 'quarantine_count'=>count($quarantine), 'quarantine_bytes_human'=>size_format($bytes), 'preview'=>$html );
 	}
 
