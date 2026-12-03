@@ -2,8 +2,7 @@ name: Build and publish WordPress plugin
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
 
 permissions:
   contents: write
@@ -15,7 +14,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Read plugin version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^ \* Version: *//p' UA_MediaManager.php | head -n1 | tr -d '\r')
+          if [ -z "$VERSION" ]; then echo 'Plugin version not found'; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this release already exists
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo 'needed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'needed=true' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Prepare installable plugin ZIP
+        if: steps.check.outputs.needed == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -29,9 +50,11 @@ jobs:
           unzip -l ua-mediamanager.zip
 
       - name: Publish GitHub Release
+        if: steps.check.outputs.needed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          name: UA MediaManager ${{ github.ref_name }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: UA MediaManager ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           make_latest: true
           files: ua-mediamanager.zip
