@@ -3404,3 +3404,6 @@ add_action(
 );
 
 new UA_MediaManager();
+
+// Safe optimizer module.
+require_once __DIR__ . '/includes/class-uam-safe-optimizer.php';
