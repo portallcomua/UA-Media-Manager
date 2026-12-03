@@ -3,7 +3,7 @@
  * Plugin Name: UA MediaManager
  * Plugin URI: https://github.com/portallcomua/ua-mediamanager
  * Description: Папки та підпапки для WordPress Media Library, переміщення медіа, один оригінал без стандартних дублікатів розмірів, віртуальне масштабування, пошук невикористовуваних файлів та безпечне очищення.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: portallcomua
  * License: GPL-2.0-or-later
  * Text Domain: ua-mediamanager
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class UA_MediaManager {
 
-	const VERSION       = '1.1.0';
+	const VERSION       = '1.2.0';
 	const TAX           = 'uam_folder';
 	const NONCE         = 'uam_nonce';
 	const OPTION        = 'uam_options';
