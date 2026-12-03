@@ -179,13 +179,27 @@ final class UAM_Safe_Optimizer {
 		$file = get_attached_file($id); $uploads = wp_upload_dir(); $base = trailingslashit($uploads['basedir']);
 		if(!$file || !is_file($file) || strpos(wp_normalize_path($file),wp_normalize_path($base))!==0) return false;
 		$rel = ltrim(str_replace(wp_normalize_path($base),'',wp_normalize_path($file)),'/');
-		$dest = $base.'uam-quarantine/'.$batch.'/'.$rel;
-		if(!wp_mkdir_p(dirname($dest))) return false;
-		if(file_exists($dest) || !@rename($file,$dest)) return false;
-		update_post_meta($id,self::QUARANTINE_META,array('original'=>$rel,'quarantined'=>'uam-quarantine/'.$batch.'/'.$rel));
+		$quarantine_rel = 'uam-quarantine/'.$batch.'/'.$rel;
+		$dest = $base.$quarantine_rel;
+		if(!wp_mkdir_p(dirname($dest)) || file_exists($dest) || !@rename($file,$dest)) return false;
+		$meta = wp_get_attachment_metadata($id);
+		$thumbs = array();
+		if(is_array($meta) && !empty($meta['sizes']) && is_array($meta['sizes'])){
+			$subdir = dirname($rel);
+			foreach($meta['sizes'] as $size){
+				if(empty($size['file'])) continue;
+				$thumb_rel = ($subdir==='.'?'':$subdir.'/').wp_basename($size['file']);
+				$thumb_src = $base.$thumb_rel;
+				$thumb_qrel = 'uam-quarantine/'.$batch.'/'.$thumb_rel;
+				$thumb_dst = $base.$thumb_qrel;
+				if(is_file($thumb_src) && wp_mkdir_p(dirname($thumb_dst)) && !file_exists($thumb_dst) && @rename($thumb_src,$thumb_dst)){
+					$thumbs[] = array('original'=>$thumb_rel,'quarantined'=>$thumb_qrel);
+				}
+			}
+		}
+		update_post_meta($id,self::QUARANTINE_META,array('original'=>$rel,'quarantined'=>$quarantine_rel,'metadata'=>$meta,'thumbnails'=>$thumbs));
 		update_attached_file($id,$dest);
-		$meta=wp_get_attachment_metadata($id);
-		if(is_array($meta)){ $meta['file']='uam-quarantine/'.$batch.'/'.$rel; wp_update_attachment_metadata($id,$meta); }
+		if(is_array($meta)){ $meta['file']=$quarantine_rel; $meta['sizes']=array(); wp_update_attachment_metadata($id,$meta); }
 		return true;
 	}
 
@@ -196,7 +210,7 @@ final class UAM_Safe_Optimizer {
 			$file=get_attached_file($id); if(!$file || !is_file($file)) continue;
 			$mime=get_post_mime_type($id); if(!in_array($mime,array('image/jpeg','image/png','image/webp'),true)) continue;
 			$before=filesize($file); $editor=wp_get_image_editor($file); if(is_wp_error($editor)) continue;
-			$editor->set_quality(82); $tmp=$file.'.uamtmp'; $result=$editor->save($tmp);
+			$editor->set_quality(82); $ext=pathinfo($file,PATHINFO_EXTENSION); $tmp=dirname($file).'/.uam-opt-'.wp_generate_password(8,false,false).'.'.$ext; $result=$editor->save($tmp);
 			if(is_wp_error($result) || !is_file($tmp)){ @unlink($tmp); continue; }
 			$after=filesize($tmp);
 			if($after>0 && $after<$before && @rename($tmp,$file)){ $saved += ($before-$after); $count++; }
@@ -242,8 +256,17 @@ final class UAM_Safe_Optimizer {
 			$uploads=wp_upload_dir(); $base=trailingslashit($uploads['basedir']);
 			$src=$base.ltrim($q['quarantined'],'/'); $dest=$base.ltrim($q['original'],'/');
 			if(!is_file($src) || !wp_mkdir_p(dirname($dest)) || file_exists($dest) || !@rename($src,$dest)){ $errors++; continue; }
-			update_attached_file($id,$dest); $meta=wp_get_attachment_metadata($id);
-			if(is_array($meta)){ $meta['file']=$q['original']; wp_update_attachment_metadata($id,$meta); }
+			$thumb_errors=false;
+			if(!empty($q['thumbnails']) && is_array($q['thumbnails'])){
+				foreach($q['thumbnails'] as $thumb){
+					$tsrc=$base.ltrim($thumb['quarantined'],'/'); $tdest=$base.ltrim($thumb['original'],'/');
+					if(is_file($tsrc) && wp_mkdir_p(dirname($tdest)) && !file_exists($tdest)){ if(!@rename($tsrc,$tdest)) $thumb_errors=true; }
+				}
+			}
+			update_attached_file($id,$dest);
+			if(!empty($q['metadata']) && is_array($q['metadata'])) wp_update_attachment_metadata($id,$q['metadata']);
+			else { $meta=wp_get_attachment_metadata($id); if(is_array($meta)){ $meta['file']=$q['original']; wp_update_attachment_metadata($id,$meta); } }
+			if($thumb_errors){ $errors++; continue; }
 			delete_post_meta($id,self::QUARANTINE_META); $restored++;
 		}
 		wp_send_json_success(array('restored'=>$restored,'errors'=>$errors));
