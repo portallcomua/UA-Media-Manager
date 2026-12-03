@@ -1,0 +1,37 @@
+name: Build and publish WordPress plugin
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare installable plugin ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package/UA-Media-Manager
+          cp UA_MediaManager.php package/UA-Media-Manager/
+          cp -R includes package/UA-Media-Manager/includes
+          if [ -f readme.txt ]; then cp readme.txt package/UA-Media-Manager/; fi
+          cd package
+          zip -qr ../ua-mediamanager.zip UA-Media-Manager
+          cd ..
+          unzip -l ua-mediamanager.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: UA MediaManager ${{ github.ref_name }}
+          generate_release_notes: true
+          make_latest: true
+          files: ua-mediamanager.zip
