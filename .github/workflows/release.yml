@@ -1,4 +1,4 @@
-name: Build and publish WordPress plugin
+name: Build and publish UA MediaManager
 
 on:
   push:
@@ -11,43 +11,41 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Read plugin version
         id: version
         shell: bash
         run: |
-          VERSION=$(sed -n 's/^ \* Version: *//p' UA_MediaManager.php | head -n1 | tr -d '\r')
-          if [ -z "$VERSION" ]; then echo 'Plugin version not found'; exit 1; fi
+          VERSION=$(sed -n 's/^ \* Version: *//p' ua-mediamanager.php | head -n1 | tr -d '\r')
+          test -n "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Check whether this release already exists
+      - name: Check existing release
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo 'needed=false' >> "$GITHUB_OUTPUT"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
           else
-            echo 'needed=true' >> "$GITHUB_OUTPUT"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Prepare installable plugin ZIP
+      - name: Build installable ZIP
         if: steps.check.outputs.needed == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p package/UA-Media-Manager
-          cp UA_MediaManager.php package/UA-Media-Manager/
-          cp -R includes package/UA-Media-Manager/includes
-          if [ -f readme.txt ]; then cp readme.txt package/UA-Media-Manager/; fi
+          mkdir -p package/ua-mediamanager
+          cp ua-mediamanager.php package/ua-mediamanager/
+          cp -R includes assets package/ua-mediamanager/
+          cp README.md package/ua-mediamanager/
           cd package
-          zip -qr ../ua-mediamanager.zip UA-Media-Manager
-          cd ..
-          unzip -l ua-mediamanager.zip
+          zip -qr ../ua-mediamanager.zip ua-mediamanager
+          unzip -l ../ua-mediamanager.zip
 
       - name: Publish GitHub Release
         if: steps.check.outputs.needed == 'true'
