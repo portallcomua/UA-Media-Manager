@@ -3,7 +3,8 @@
  * Plugin Name: UA MediaManager
  * Plugin URI: https://github.com/portallcomua/ua-mediamanager
  * Description: Папки та підпапки для WordPress Media Library, переміщення медіа, один оригінал без стандартних дублікатів розмірів, віртуальне масштабування, пошук невикористовуваних файлів та безпечне очищення.
- * Version: 1.2.1
+ * Version: 1.2.2
+ * Update URI: https://github.com/portallcomua/UA-Media-Manager/
  * Author: portallcomua
  * License: GPL-2.0-or-later
  * Text Domain: ua-mediamanager
@@ -15,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class UA_MediaManager {
 
-	const VERSION       = '1.2.1';
+	const VERSION       = '1.2.2';
 	const TAX           = 'uam_folder';
 	const NONCE         = 'uam_nonce';
 	const OPTION        = 'uam_options';
@@ -164,6 +165,11 @@ final class UA_MediaManager {
 		add_action(
 			'wp_ajax_uam_dynamic_image',
 			array( $this, 'ajax_dynamic_image' )
+		);
+
+		add_action(
+			'wp_ajax_uam_get_trash_id',
+			array( $this, 'ajax_get_trash_id' )
 		);
 
 		add_action(
@@ -3397,13 +3403,10 @@ final class UA_MediaManager {
 	}
 }
 
-// Додаємо AJAX для отримання ID папки "Непотріб"
-add_action(
-	'wp_ajax_uam_get_trash_id',
-	array( 'UA_MediaManager', 'ajax_get_trash_id' )
-);
-
 new UA_MediaManager();
 
 // Safe optimizer module.
 require_once __DIR__ . '/includes/class-uam-safe-optimizer.php';
+
+// GitHub-based WordPress updates.
+require_once __DIR__ . '/includes/class-uam-github-updater.php';
