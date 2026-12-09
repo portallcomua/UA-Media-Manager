@@ -10,6 +10,7 @@ final class UAMM_GitHub_Updater {
     const CACHE = 'uamm_github_release_v1';
 
     public static function boot() {
+        add_filter('update_plugins_github.com', array(__CLASS__, 'update_uri'), 10, 4);
         add_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'inject_update'));
         add_filter('plugins_api', array(__CLASS__, 'plugin_info'), 20, 3);
         add_filter('upgrader_source_selection', array(__CLASS__, 'fix_package_directory'), 10, 4);
@@ -46,6 +47,40 @@ final class UAMM_GitHub_Updater {
         }
         if (!empty($release['zipball_url'])) return esc_url_raw($release['zipball_url']);
         return '';
+    }
+
+    /**
+     * Native handler required by WordPress for plugins declaring a GitHub Update URI.
+     */
+    public static function update_uri($update, $plugin_data, $plugin_file, $locales = array()) {
+        if ($plugin_file !== plugin_basename(UAMM_FILE)) return $update;
+
+        $update_uri = isset($plugin_data['UpdateURI']) ? (string)$plugin_data['UpdateURI'] : '';
+        $host = strtolower((string)wp_parse_url($update_uri, PHP_URL_HOST));
+        $path = trim((string)wp_parse_url($update_uri, PHP_URL_PATH), '/');
+        if ($host !== 'github.com' || strcasecmp($path, self::REPO) !== 0) return $update;
+
+        $release = self::release();
+        if (empty($release['tag_name'])) return $update;
+        $version = self::version_from_tag($release['tag_name']);
+        $package = self::package_url($release);
+        if (!$package || !preg_match('/^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$/', $version)) return $update;
+
+        $local_version = !empty($plugin_data['Version']) ? sanitize_text_field($plugin_data['Version']) : UAMM_VERSION;
+        if (!version_compare($version, $local_version, '>')) return false;
+
+        return (object) array(
+            'id' => 'https://github.com/' . self::REPO,
+            'slug' => 'ua-mediamanager',
+            'plugin' => $plugin_file,
+            'version' => $version,
+            'new_version' => $version,
+            'url' => 'https://github.com/' . self::REPO . '/releases/latest',
+            'package' => $package,
+            'tested' => '',
+            'requires' => '6.2',
+            'requires_php' => '7.4',
+        );
     }
 
     public static function inject_update($transient) {
