@@ -3,7 +3,7 @@
  * Plugin Name: UA MediaManager
  * Plugin URI: https://github.com/portallcomua/UA-Media-Manager
  * Description: Зручний менеджер медіабібліотеки WordPress: папки, резервні копії, карантин, пошук невикористовуваних файлів та безпечне керування зображеннями.
- * Version: 2.0.3
+ * Version: 2.0.4
  * Update URI: https://github.com/portallcomua/UA-Media-Manager/
  * Author: UA Server
  * Text Domain: ua-mediamanager
@@ -12,7 +12,7 @@
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) { exit; }
-define('UAMM_VERSION', '2.0.3');
+define('UAMM_VERSION', '2.0.4');
 define('UAMM_FILE', __FILE__);
 define('UAMM_DIR', plugin_dir_path(__FILE__));
 define('UAMM_URL', plugin_dir_url(__FILE__));
