@@ -1,4 +1,4 @@
-# UA MediaManager 2.0.2
+# UA MediaManager 2.0.5
 
 WordPress media manager by UA Server. The mainline is based on the 2.0.1 production codebase, not the obsolete 1.2.x prototype.
 
