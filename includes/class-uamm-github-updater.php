@@ -64,7 +64,7 @@ final class UAMM_GitHub_Updater {
         if (empty($release['tag_name'])) return $update;
         $version = self::version_from_tag($release['tag_name']);
         $package = self::package_url($release);
-        if (!$package || !preg_match('/^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$/', $version)) return $update;
+        if (!$package || !preg_match('/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/', $version)) return $update;
 
         $local_version = !empty($plugin_data['Version']) ? sanitize_text_field($plugin_data['Version']) : UAMM_VERSION;
         if (!version_compare($version, $local_version, '>')) return false;
